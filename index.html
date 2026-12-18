@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<title>DailyMate</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#17243a}
+header{background:#102b50;color:white;padding:12px 16px;position:sticky;top:0;z-index:5}
+.header-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+header h2{margin:0;font-size:22px}
+#languageSelect{width:auto;max-width:145px;margin:0;padding:9px 7px;border-radius:8px;background:white;color:#17395f;border:0;font-size:13px;font-weight:bold}
+input,textarea{width:100%;padding:13px;margin:7px 0;border:1px solid #ccd5e2;border-radius:9px;font:inherit}
+button{border:0;border-radius:10px;padding:13px;background:#1769d2;color:white;font:inherit;font-weight:bold;cursor:pointer}
+button.secondary{background:#e5edf8;color:#17395f}
+button.danger{background:#c83232;color:white}
+main{max-width:750px;margin:auto;padding:15px 15px 90px}
+.screen{display:none}.screen.active{display:block}
+.card{background:white;border-radius:14px;padding:15px;margin:12px 0;box-shadow:0 2px 9px #102b5010}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+#categories{min-height:1px;align-content:start}
+.category{height:112px;min-height:112px;max-height:112px;overflow:hidden;contain:layout paint}
+.category,.service-button{background:white;color:#17395f;border:1px solid #dbe4ef;text-align:left;min-height:105px;display:flex;align-items:center;gap:10px}
+.category svg,.service-button svg{width:54px;height:54px;flex-shrink:0}
+.category .words,.service-button .words{font-size:14px;font-weight:bold}
+.category:active,.service-button:active{background:#edf5ff;border-color:#1769d2}
+.small{font-size:13px;color:#64748b}
+footer{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #dce3ed;display:flex;gap:8px;padding:10px;z-index:8}
+footer button{flex:1;background:#e5edf8;color:#17395f;padding:11px 5px;font-size:13px}
+footer button.active{background:#1769d2;color:white}
+.back{background:#e5edf8;color:#17395f;margin-bottom:12px}
+.call{display:inline-block;background:#16864b;color:white;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:bold;margin-top:8px}
+.hidden{display:none!important}
+.notice{padding:10px;background:#fff5d9;border-radius:8px;font-size:13px}
+.service-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.service-option{display:flex;align-items:center;gap:7px;background:#f5f8fc;padding:9px;border-radius:8px;font-size:13px}
+.service-option input{width:auto;margin:2px 0}
+#searchMatches button{display:block;width:100%;text-align:left;margin:4px 0;background:white;color:#17395f;border:1px solid #dce3ed}
+.support-button{display:block;width:100%;margin:10px 0;text-align:center;text-decoration:none}
+#availabilityButton.available{background:#16864b;color:white}
+#availabilityButton.unavailable{background:#c83232;color:white}
+.worker-photo{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid #dbe4ef;flex-shrink:0;background:#edf2f7}.worker-card-head{display:flex;align-items:center;gap:12px}.worker-card-head h3{margin:0 0 5px}.profile-row{display:flex;align-items:center;gap:12px;margin:10px 0}.profile-row input[type=file]{padding:8px}.pin-suggestion{display:inline-block;margin:4px;padding:9px 14px;background:#e8f1fc;color:#174477;border-radius:20px;border:0}
+@media(max-width:380px){.category,.service-button{padding:9px;gap:6px}.category svg,.service-button svg{width:43px;height:43px}header h2{font-size:19px}#languageSelect{max-width:130px;font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="header-row">
+  <h2>DailyMate</h2>
+  <select id="languageSelect" aria-label="Choose language">
+   <option value="en">🌐 English</option><option value="te">🌐 తెలుగు</option>
+   <option value="hi">🌐 हिन्दी</option><option value="ta">🌐 தமிழ்</option>
+   <option value="kn">🌐 ಕನ್ನಡ</option><option value="ml">🌐 മലയാളം</option>
+  </select>
+ </div>
+ <input id="topSearch" placeholder="🔍 Search any service..." autocomplete="off">
+ <div id="searchMatches"></div>
+</header>
+<main>
+<section id="home" class="screen active"><h3 data-i18n="Choose a Category">Choose a Category</h3><div id="categories" class="grid"></div></section>
+<section id="services" class="screen"><button class="back" onclick="goBack()" data-i18n="← Back">← Back</button><h3 id="categoryHeading">Services</h3><p class="small" data-i18n="Choose the service you need.">Choose the service you need.</p><div id="serviceButtons" class="grid"></div></section>
+<section id="location" class="screen"><button class="back" onclick="goBack()" data-i18n="← Back">← Back</button><div class="card"><h3 data-i18n="Find Workers Near You">Find Workers Near You</h3><p class="small" data-i18n="Selected service">Selected service</p><h3 id="chosenService"></h3><input id="customerArea" placeholder="Enter PIN code or mandal name"><div id="recentAreas"></div><button style="width:100%;margin-top:8px" onclick="findWorkers()" data-i18n="Search Workers">Search Workers</button></div><div id="results"></div></section>
+<section id="worker" class="screen">
+ <h3 data-i18n="Worker Account">Worker Account</h3>
+ <div id="workerLoginBox" class="card"><h3 data-i18n="Worker Login">Worker Login</h3><input id="loginPhone" inputmode="tel" autocomplete="tel" placeholder="Registered mobile number"><button style="width:100%" onclick="workerLogin()" data-i18n="Login">Login</button><p class="small" data-i18n="New worker? Register below.">New worker? Register below.</p></div>
+ <div id="registerBox" class="card"><h3 data-i18n="Worker Registration">Worker Registration</h3><input id="regName" placeholder="Full name"><label for="regGender"><b>Gender</b></label><select id="regGender" style="width:100%;padding:13px;margin:7px 0;border:1px solid #ccd5e2;border-radius:9px;font:inherit;background:white"><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Transgender">Transgender</option></select><input id="regPhone" inputmode="tel" placeholder="Mobile number"><h3 data-i18n="Your Working PIN Codes">Your Working PIN Codes</h3><p class="small" data-i18n="Enter all 6-digit PIN codes where you work, separated by commas.">Enter all 6-digit PIN codes where you work, separated by commas.</p><input id="regAreas" placeholder="Example: 520001, 520002, 520003"><p class="small">You may also enter mandal names, separated by commas.</p><input id="regMandals" placeholder="Example: Gannavaram, Penamaluru"><textarea id="regAbout" placeholder="About your work (optional)"></textarea><h3 data-i18n="Select all services you provide">Select all services you provide</h3><div id="workerServices"></div><button style="width:100%" onclick="registerWorker()" data-i18n="Register as Worker">Register as Worker</button></div>
+ <div id="workerDashboard" class="card hidden"><h3 data-i18n="Worker Dashboard">Worker Dashboard</h3><div id="workerWelcome"></div><p data-i18n="Availability">Availability</p><button id="availabilityButton" onclick="toggleAvailability()">Availability</button><h3 data-i18n="Your details">Your details</h3><div id="workerCurrentDetails"></div><button class="secondary" style="width:100%;margin-top:10px" onclick="toggleProfileEditor()">Edit Complete Profile</button><div id="profileEditor" class="card hidden" style="background:#f7faff;margin-top:12px"><h3>Edit Your Profile</h3><input id="editName" placeholder="Full name"><label for="editGender"><b>Gender</b></label><select id="editGender" style="width:100%;padding:13px;margin:7px 0;border:1px solid #ccd5e2;border-radius:9px;font:inherit;background:white"><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Transgender">Transgender</option></select><h3>Your Working PIN Codes</h3><input id="editAreas" placeholder="6-digit PIN codes separated by commas"><p class="small">Mandal names separated by commas.</p><input id="editMandals" placeholder="Example: Gannavaram, Penamaluru"><textarea id="editAbout" placeholder="About your work (optional)"></textarea><h3>Select all services you provide</h3><div id="editWorkerServices"></div><button style="width:100%;margin-top:10px" onclick="saveCompleteWorkerProfile()">Save All Changes</button><button class="secondary" style="width:100%;margin-top:8px" onclick="toggleProfileEditor(false)">Cancel</button></div><button class="danger" style="width:100%;margin-top:8px" onclick="deleteWorker()" data-i18n="Delete My Account">Delete My Account</button><button class="secondary" style="width:100%;margin-top:8px" onclick="workerLogout()" data-i18n="Logout">Logout</button></div>
+</section>
+<section id="payment" class="screen"><h3 data-i18n="Support DailyMate">Support DailyMate</h3><div class="card"><p data-i18n="Workers can voluntarily contribute any amount to support DailyMate.">Workers can voluntarily contribute any amount to support DailyMate.</p><h3 id="receiverName">DailyMate</h3><p><b>UPI ID:</b> <span id="upiId">Not configured</span></p><div id="qrContainer"></div><button style="width:100%" onclick="payUPI()" data-i18n="Pay using UPI app">Pay using UPI app</button><p class="small" data-i18n="Contributions are voluntary. Choose any amount in your UPI app.">Contributions are voluntary. Choose any amount in your UPI app.</p></div><div class="card"><h3 data-i18n="Need help?">Need help?</h3><p class="small" data-i18n="Contact DailyMate support for assistance.">Contact DailyMate support for assistance.</p><button class="support-button" onclick="showScreen('support')" data-i18n="Contact Support">Contact Support</button></div></section>
+<section id="support" class="screen"><button class="back" onclick="goBack()" data-i18n="← Back">← Back</button><div class="card"><h3 data-i18n="Contact DailyMate Support">Contact DailyMate Support</h3><p class="small" data-i18n="Choose how you want to contact our support team.">Choose how you want to contact our support team.</p><div id="supportStatus" class="notice">Loading support contact details...</div><a id="callSupport" class="call support-button hidden" data-i18n="Call Support">Call Support</a><a id="messageSupport" class="support-button hidden" style="background:#16864b;color:white;padding:13px;border-radius:10px;font-weight:bold" data-i18n="Message Support on WhatsApp">Message Support on WhatsApp</a></div></section>
+</main>
+<footer><button id="homeButton" class="active" onclick="showScreen('home')" data-i18n="Home">Home</button><button id="paymentButton" onclick="showScreen('payment')" data-i18n="Payment">Payment</button><button id="workerButton" onclick="showScreen('worker')" data-i18n="Worker">Worker</button></footer>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,query,where,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getAuth,signInAnonymously,signOut,onAuthStateChanged,deleteUser} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyD2vIyywTYPUSbO_mXfX7VPKwNzX4j2oSs",
+ authDomain:"dailymate-7d1c2.firebaseapp.com",
+ projectId:"dailymate-7d1c2",
+ storageBucket:"dailymate-7d1c2.firebasestorage.app",
+ messagingSenderId:"824349498773",
+ appId:"1:824349498773:web:bd11e1537f623b3b13aa9c"
+};
+const app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app);
+
+const defaultCatalog={
+ "Repairs":{
+  "Plumbing Repairs":["Tap and pipe leakage","Bathroom plumbing","Toilet and flush repair","Water motor repair","Water tank work","Drain cleaning","Borewell pump repair","RO plumbing"],
+  "Electrical Repairs":["Fan repair","House wiring","Switch and socket repair","Lights and LED repair","Inverter repair","MCB and fuse repair","Motor and pump repair","Doorbell repair"],
+  "AC and Cooling Repairs":["Split AC repair","Window AC repair","AC installation","AC servicing","AC gas refill","Refrigerator cooling","Air cooler repair"],
+  "Carpenter Repairs":["Door repair","Lock fitting","Furniture repair","Bed repair","Cupboard repair","Window repair","Kitchen cabinet work","Table and chair repair"],
+  "Home Appliance Repairs":["Washing machine","Refrigerator","Microwave oven","Television","Mixer grinder","Induction stove","Dishwasher","RO purifier"],
+  "Vehicle Repairs":["Bike repair","Scooter repair","Car repair","Puncture repair","Vehicle battery","Vehicle electrical repair","General servicing"],
+  "Painting and Wall Repairs":["Interior painting","Exterior painting","Wall cracks","Waterproofing","Ceiling repair","Wall putty","Dampness treatment"],
+  "Welding and Metal Repairs":["Gate welding","Grill welding","Steel door repair","Railing repair","Metal furniture","Shutter repair"],
+  "Civil and Tile Repairs":["Floor tiles","Bathroom tiles","Wall plastering","Brickwork","Cement work","Roof leakage","Small house repairs"],
+  "Locksmith Services":["Door lock repair","Lock replacement","Key duplication","Main door lock","Digital lock installation"],
+  "CCTV and Security Repairs":["CCTV camera installation","CCTV repair","DVR and NVR repair","Camera wiring","Biometric system"],
+  "Computer and Laptop Repairs":["Laptop screen","Keyboard repair","Computer repair","Software installation","Virus removal","Data recovery"],
+  "Mobile Phone Repairs":["Mobile screen","Battery replacement","Charging port","Speaker and mic","Software repair"],
+  "Solar Panel Repairs":["Solar panel installation","Solar panel cleaning","Solar inverter repair","Solar wiring"],
+  "Inverter and Battery Repairs":["Inverter repair","Battery replacement","Battery servicing","Backup problem"],
+  "Generator Repairs":["Generator servicing","Generator repair","Generator installation","Generator electrical work"],
+  "RO and Water Purifier Repairs":["RO service","Filter replacement","Membrane replacement","Water purifier repair"],
+  "Lift and Elevator Repairs":["Lift maintenance","Lift repair","Lift electrical work"],
+  "Pest Control":["Termite control","Cockroach control","Mosquito control","Rat control","General pest control"],
+  "Other Repairs":["Other repair work"]
+ },
+ "For Parents":{"Parent Assistance":["Grocery assistance","Hospital assistance","Medicine pickup","Companionship","Household assistance","Other parent help"]},
+ "Pick and Drop":{"Pickup and Drop Services":["Person pickup and drop","School pickup and drop","Parcel pickup and drop","Document delivery","Other pickup and drop"]},
+ "Local Help and Emergency":{"Local Assistance":["Emergency assistance","Local errands","Night-time assistance","Urgent household help","Two wheeler assistance","Ambulance","Auto","Car","JCB","Other emergency help"]},
+ "Travel and Logistics":{"Travel and Transport":["Bike delivery","Goods transport","Moving assistance","Driver service","Package delivery","Truck","Mini truck","Lorry","Tractor","Tata Ace","Auto","Other logistics"]}
+};
+
+const T={
+ en:{},
+ te:{
+ "Choose a Category":"కేటగిరీ ఎంచుకోండి","Services":"సేవలు","Choose the service you need.":"మీకు కావలసిన సేవను ఎంచుకోండి.",
+ "Find Workers Near You":"మీ దగ్గరలో వర్కర్లను కనుగొనండి","Selected service":"ఎంచుకున్న సేవ","Enter PIN code or mandal name":"పిన్ కోడ్ లేదా మండలం పేరు నమోదు చేయండి","Search Workers":"వర్కర్లను వెతకండి",
+ "Worker Account":"వర్కర్ ఖాతా","Worker Login":"వర్కర్ లాగిన్","Registered mobile number":"రిజిస్టర్ చేసిన మొబైల్ నంబర్","Password":"పాస్‌వర్డ్","Login":"లాగిన్","New worker? Register below.":"కొత్త వర్కరా? క్రింద నమోదు చేయండి.",
+ "Worker Registration":"వర్కర్ నమోదు","Full name":"పూర్తి పేరు","Mobile number":"మొబైల్ నంబర్","Create password (minimum 6 characters)":"పాస్‌వర్డ్ సృష్టించండి (కనీసం 6 అక్షరాలు)",
+ "Your Working PIN Codes":"మీ పని చేసే పిన్ కోడ్‌లు","Enter all 6-digit PIN codes where you work, separated by commas.":"మీరు పని చేసే అన్ని 6 అంకెల పిన్ కోడ్‌లను కామాతో వేరు చేసి నమోదు చేయండి.",
+ "Select all services you provide":"మీరు అందించే అన్ని సేవలను ఎంచుకోండి","Register as Worker":"వర్కర్‌గా నమోదు చేయండి","Worker Dashboard":"వర్కర్ డాష్‌బోర్డ్","Availability":"అందుబాటు స్థితి","Your details":"మీ వివరాలు",
+ "Edit Name and PIN Codes":"పేరు మరియు పిన్ కోడ్‌లను మార్చండి","Delete My Account":"నా ఖాతాను తొలగించండి","Logout":"లాగ్ అవుట్","Support DailyMate":"DailyMate కు మద్దతు ఇవ్వండి",
+ "Workers can voluntarily contribute any amount to support DailyMate.":"DailyMate కు మద్దతుగా వర్కర్లు తమ ఇష్టానుసారం ఏ మొత్తమైనా చెల్లించవచ్చు.",
+ "Pay using UPI app":"UPI యాప్ ద్వారా చెల్లించండి","Contributions are voluntary. Choose any amount in your UPI app.":"చెల్లింపులు స్వచ్ఛందం. మీ UPI యాప్‌లో ఏ మొత్తమైనా ఎంచుకోండి.",
+ "Need help?":"సహాయం కావాలా?","Contact DailyMate support for assistance.":"సహాయం కోసం DailyMate సపోర్ట్‌ను సంప్రదించండి.","Contact Support":"సపోర్ట్‌ను సంప్రదించండి",
+ "Contact DailyMate Support":"DailyMate సపోర్ట్‌ను సంప్రదించండి","Choose how you want to contact our support team.":"మా సపోర్ట్ బృందాన్ని ఎలా సంప్రదించాలో ఎంచుకోండి.",
+ "Call Support":"సపోర్ట్‌కు కాల్ చేయండి","Message Support on WhatsApp":"WhatsApp ద్వారా సందేశం పంపండి","Home":"హోమ్","Payment":"చెల్లింపు","Worker":"వర్కర్",
+ "Available Workers":"అందుబాటులో ఉన్న వర్కర్లు","Call Worker":"వర్కర్‌కు కాల్ చేయండి","No available workers found for this service and location.":"ఈ సేవ మరియు ప్రాంతంలో అందుబాటులో ఉన్న వర్కర్లు లేరు.",
+ "AVAILABLE: ON":"అందుబాటులో ఉన్నారు: ON","UNAVAILABLE: OFF":"అందుబాటులో లేరు: OFF","← Back":"← వెనక్కి",
+ "Enter PIN code or mandal name":"పిన్ కోడ్ లేదా మండలం పేరు నమోదు చేయండి","Search any service...":"ఏదైనా సేవను వెతకండి..."
+ },
+ hi:{
+ "Choose a Category":"श्रेणी चुनें","Services":"सेवाएँ","Choose the service you need.":"अपनी ज़रूरत की सेवा चुनें।","Find Workers Near You":"अपने पास कामगार खोजें",
+ "Selected service":"चुनी गई सेवा","Enter PIN code or mandal name":"पिन कोड या मंडल का नाम दर्ज करें","Search Workers":"कामगार खोजें","Worker Account":"कामगार खाता",
+ "Worker Login":"कामगार लॉगिन","Registered mobile number":"पंजीकृत मोबाइल नंबर","Login":"लॉगिन","New worker? Register below.":"नए कामगार? नीचे पंजीकरण करें।",
+ "Worker Registration":"कामगार पंजीकरण","Full name":"पूरा नाम","Mobile number":"मोबाइल नंबर",
+ "Your Working PIN Codes":"आपके कार्य क्षेत्र के पिन कोड","Enter all 6-digit PIN codes where you work, separated by commas.":"जहाँ आप काम करते हैं वहाँ के 6 अंकों के पिन कोड कॉमा से अलग करके दर्ज करें।",
+ "Select all services you provide":"अपनी सभी सेवाएँ चुनें","Register as Worker":"कामगार के रूप में पंजीकरण करें","Worker Dashboard":"कामगार डैशबोर्ड","Availability":"उपलब्धता",
+ "Your details":"आपका विवरण","Edit Name and PIN Codes":"नाम और पिन कोड बदलें","Delete My Account":"मेरा खाता हटाएँ","Logout":"लॉगआउट","Support DailyMate":"DailyMate का समर्थन करें",
+ "Pay using UPI app":"UPI ऐप से भुगतान करें","Need help?":"मदद चाहिए?","Contact Support":"सहायता से संपर्क करें","Contact DailyMate Support":"DailyMate सहायता से संपर्क करें",
+ "Call Support":"सहायता को कॉल करें","Message Support on WhatsApp":"WhatsApp पर संदेश भेजें","Home":"होम","Payment":"भुगतान","Worker":"कामगार",
+ "Available Workers":"उपलब्ध कामगार","Call Worker":"कामगार को कॉल करें","No available workers found for this service and location.":"इस सेवा और क्षेत्र में कोई कामगार उपलब्ध नहीं है।",
+ "AVAILABLE: ON":"उपलब्ध: ON","UNAVAILABLE: OFF":"अनुपलब्ध: OFF","← Back":"← वापस"
+ },
+ ta:{
+ "Choose a Category":"வகையைத் தேர்ந்தெடுக்கவும்","Services":"சேவைகள்","Choose the service you need.":"தேவையான சேவையைத் தேர்ந்தெடுக்கவும்.",
+ "Find Workers Near You":"அருகிலுள்ள பணியாளர்களைக் கண்டறியவும்","Selected service":"தேர்ந்தெடுத்த சேவை","Enter PIN code or mandal name":"அஞ்சல் குறியீடு அல்லது மண்டலத்தின் பெயரை உள்ளிடவும்",
+ "Search Workers":"பணியாளர்களைத் தேடுங்கள்","Worker Account":"பணியாளர் கணக்கு","Worker Login":"பணியாளர் உள்நுழைவு","Registered mobile number":"பதிவு செய்யப்பட்ட மொபைல் எண்",
+ "Login":"உள்நுழைவு","Worker Registration":"பணியாளர் பதிவு","Full name":"முழு பெயர்","Mobile number":"மொபைல் எண்",
+ "Register as Worker":"பணியாளராக பதிவு செய்யவும்","Worker Dashboard":"பணியாளர் முகப்பு","Availability":"கிடைக்கும் நிலை","Your details":"உங்கள் விவரங்கள்",
+ "Logout":"வெளியேறு","Support DailyMate":"DailyMate ஆதரவு","Pay using UPI app":"UPI செயலி மூலம் செலுத்தவும்","Contact Support":"ஆதரவைத் தொடர்புகொள்ளவும்",
+ "Contact DailyMate Support":"DailyMate ஆதரவைத் தொடர்புகொள்ளவும்","Call Support":"ஆதரவை அழைக்கவும்","Message Support on WhatsApp":"WhatsApp-ல் செய்தி அனுப்பவும்",
+ "Home":"முகப்பு","Payment":"கட்டணம்","Worker":"பணியாளர்","Available Workers":"கிடைக்கும் பணியாளர்கள்","Call Worker":"பணியாளரை அழைக்கவும்",
+ "← Back":"← பின்"
+ },
+ kn:{
+ "Choose a Category":"ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ","Services":"ಸೇವೆಗಳು","Choose the service you need.":"ನಿಮಗೆ ಬೇಕಾದ ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+ "Find Workers Near You":"ನಿಮ್ಮ ಹತ್ತಿರ ಕೆಲಸಗಾರರನ್ನು ಹುಡುಕಿ","Selected service":"ಆಯ್ಕೆ ಮಾಡಿದ ಸೇವೆ","Enter PIN code or mandal name":"ಪಿನ್ ಕೋಡ್ ಅಥವಾ ಮಂಡಲದ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+ "Search Workers":"ಕೆಲಸಗಾರರನ್ನು ಹುಡುಕಿ","Worker Account":"ಕೆಲಸಗಾರರ ಖಾತೆ","Worker Login":"ಕೆಲಸಗಾರರ ಲಾಗಿನ್","Registered mobile number":"ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+ "Login":"ಲಾಗಿನ್","Worker Registration":"ಕೆಲಸಗಾರರ ನೋಂದಣಿ","Full name":"ಪೂರ್ಣ ಹೆಸರು","Mobile number":"ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+ "Register as Worker":"ಕೆಲಸಗಾರರಾಗಿ ನೋಂದಾಯಿಸಿ","Worker Dashboard":"ಕೆಲಸಗಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್","Availability":"ಲಭ್ಯತೆ","Your details":"ನಿಮ್ಮ ವಿವರಗಳು",
+ "Logout":"ಲಾಗ್‌ಔಟ್","Support DailyMate":"DailyMate ಬೆಂಬಲಿಸಿ","Pay using UPI app":"UPI ಅಪ್ಲಿಕೇಶನ್ ಮೂಲಕ ಪಾವತಿಸಿ","Contact Support":"ಬೆಂಬಲವನ್ನು ಸಂಪರ್ಕಿಸಿ",
+ "Contact DailyMate Support":"DailyMate ಬೆಂಬಲವನ್ನು ಸಂಪರ್ಕಿಸಿ","Call Support":"ಬೆಂಬಲಕ್ಕೆ ಕರೆ ಮಾಡಿ","Message Support on WhatsApp":"WhatsApp ನಲ್ಲಿ ಸಂದೇಶ ಕಳುಹಿಸಿ",
+ "Home":"ಮುಖಪುಟ","Payment":"ಪಾವತಿ","Worker":"ಕೆಲಸಗಾರ","Available Workers":"ಲಭ್ಯವಿರುವ ಕೆಲಸಗಾರರು","Call Worker":"ಕೆಲಸಗಾರರಿಗೆ ಕರೆ ಮಾಡಿ","← Back":"← ಹಿಂದೆ"
+ },
+ ml:{
+ "Choose a Category":"വിഭാഗം തിരഞ്ഞെടുക്കുക","Services":"സേവനങ്ങൾ","Choose the service you need.":"ആവശ്യമായ സേവനം തിരഞ്ഞെടുക്കുക.",
+ "Find Workers Near You":"നിങ്ങളുടെ സമീപത്തുള്ള തൊഴിലാളികളെ കണ്ടെത്തുക","Selected service":"തിരഞ്ഞെടുത്ത സേവനം","Enter PIN code or mandal name":"പിൻ കോഡ് അല്ലെങ്കിൽ മണ്ഡലത്തിന്റെ പേര് നൽകുക",
+ "Search Workers":"തൊഴിലാളികളെ തിരയുക","Worker Account":"തൊഴിലാളിയുടെ അക്കൗണ്ട്","Worker Login":"തൊഴിലാളിയുടെ ലോഗിൻ","Registered mobile number":"രജിസ്റ്റർ ചെയ്ത മൊബൈൽ നമ്പർ",
+ "Password":"പാസ്‌വേഡ്","Login":"ലോഗിൻ","Worker Registration":"തൊഴിലാളി രജിസ്ട്രേഷൻ","Full name":"പൂർണ്ണമായ പേര്","Mobile number":"മൊബൈൽ നമ്പർ",
+ "Register as Worker":"തൊഴിലാളിയായി രജിസ്റ്റർ ചെയ്യുക","Worker Dashboard":"തൊഴിലാളിയുടെ ഡാഷ്ബോർഡ്","Availability":"ലഭ്യത","Your details":"നിങ്ങളുടെ വിവരങ്ങൾ",
+ "Logout":"ലോഗ്ഔട്ട്","Support DailyMate":"DailyMate പിന്തുണയ്ക്കുക","Pay using UPI app":"UPI ആപ്പ് വഴി പണമടയ്ക്കുക","Contact Support":"പിന്തുണയെ ബന്ധപ്പെടുക",
+ "Contact DailyMate Support":"DailyMate പിന്തുണയെ ബന്ധപ്പെടുക","Call Support":"പിന്തുണയെ വിളിക്കുക","Message Support on WhatsApp":"WhatsApp വഴി സന്ദേശം അയയ്ക്കുക",
+ "Home":"ഹോം","Payment":"പേയ്മെന്റ്","Worker":"തൊഴിലാളി","Available Workers":"ലഭ്യമായ തൊഴിലാളികൾ","Call Worker":"തൊഴിലാളിയെ വിളിക്കുക","← Back":"← മടങ്ങുക"
+ }
+};
+let currentLanguage=localStorage.getItem("dmLanguage")||"en";
+const catalogWords={
+ te:{
+ "Repairs":"మరమ్మతులు","For Parents":"తల్లిదండ్రుల కోసం","Pick and Drop":"పికప్ మరియు డ్రాప్","Local Help and Emergency":"స్థానిక సహాయం మరియు అత్యవసర సేవలు","Travel and Logistics":"ప్రయాణం మరియు రవాణా",
+ "Plumbing Repairs":"ప్లంబింగ్ మరమ్మతులు","Electrical Repairs":"విద్యుత్ మరమ్మతులు","AC and Cooling Repairs":"ఏసీ మరియు కూలింగ్ మరమ్మతులు","Carpenter Repairs":"వడ్రంగి పనులు","Home Appliance Repairs":"గృహోపకరణాల మరమ్మతులు","Vehicle Repairs":"వాహన మరమ్మతులు","Painting and Wall Repairs":"పెయింటింగ్ మరియు గోడ మరమ్మతులు","Welding and Metal Repairs":"వెల్డింగ్ మరియు లోహపు పనులు","Civil and Tile Repairs":"సివిల్ మరియు టైల్స్ పనులు","Locksmith Services":"తాళాల సేవలు","CCTV and Security Repairs":"సీసీటీవీ మరియు భద్రతా మరమ్మతులు","Computer and Laptop Repairs":"కంప్యూటర్ మరియు ల్యాప్‌టాప్ మరమ్మతులు","Mobile Phone Repairs":"మొబైల్ ఫోన్ మరమ్మతులు","Solar Panel Repairs":"సోలార్ ప్యానెల్ మరమ్మతులు","Inverter and Battery Repairs":"ఇన్వర్టర్ మరియు బ్యాటరీ మరమ్మతులు","Generator Repairs":"జనరేటర్ మరమ్మతులు","RO and Water Purifier Repairs":"ఆర్‌వో మరియు వాటర్ ప్యూరిఫైయర్ మరమ్మతులు","Lift and Elevator Repairs":"లిఫ్ట్ మరమ్మతులు","Pest Control":"పురుగుల నివారణ",
+ "Parent Assistance":"తల్లిదండ్రులకు సహాయం","Pickup and Drop Services":"పికప్ మరియు డ్రాప్ సేవలు","Local Assistance":"స్థానిక సహాయం","Travel and Transport":"ప్రయాణం మరియు రవాణా",
+ "Tap and pipe leakage":"కుళాయి మరియు పైపు లీకేజీ","Bathroom plumbing":"బాత్రూమ్ ప్లంబింగ్","Toilet and flush repair":"టాయిలెట్ మరియు ఫ్లష్ మరమ్మతు","Water motor repair":"వాటర్ మోటార్ మరమ్మతు","Water tank work":"వాటర్ ట్యాంక్ పని","Drain cleaning":"డ్రెయిన్ శుభ్రపరచడం","Borewell pump repair":"బోర్‌వెల్ పంపు మరమ్మతు","RO plumbing":"ఆర్‌వో ప్లంబింగ్",
+ "Fan repair":"ఫ్యాన్ మరమ్మతు","House wiring":"ఇంటి వైరింగ్","Switch and socket repair":"స్విచ్ మరియు సాకెట్ మరమ్మతు","Lights and LED repair":"లైట్లు మరియు ఎల్ఈడీ మరమ్మతు","Inverter repair":"ఇన్వర్టర్ మరమ్మతు","MCB and fuse repair":"ఎంసీబీ మరియు ఫ్యూజ్ మరమ్మతు","Motor and pump repair":"మోటార్ మరియు పంపు మరమ్మతు","Doorbell repair":"డోర్‌బెల్ మరమ్మతు",
+ "Split AC repair":"స్ప్లిట్ ఏసీ మరమ్మతు","Window AC repair":"విండో ఏసీ మరమ్మతు","AC installation":"ఏసీ అమరిక","AC servicing":"ఏసీ సర్వీసింగ్","AC gas refill":"ఏసీ గ్యాస్ నింపడం","Refrigerator cooling":"రిఫ్రిజిరేటర్ కూలింగ్","Air cooler repair":"ఎయిర్ కూలర్ మరమ్మతు",
+ "Door repair":"తలుపు మరమ్మతు","Lock fitting":"తాళం అమరిక","Furniture repair":"ఫర్నిచర్ మరమ్మతు","Bed repair":"మంచం మరమ్మతు","Cupboard repair":"కప్‌బోర్డ్ మరమ్మతు","Window repair":"కిటికీ మరమ్మతు","Kitchen cabinet work":"కిచెన్ క్యాబినెట్ పని","Table and chair repair":"టేబుల్ మరియు కుర్చీ మరమ్మతు",
+ "Washing machine":"వాషింగ్ మెషిన్","Refrigerator":"రిఫ్రిజిరేటర్","Microwave oven":"మైక్రోవేవ్ ఓవెన్","Television":"టెలివిజన్","Mixer grinder":"మిక్సీ","Induction stove":"ఇండక్షన్ స్టవ్","Dishwasher":"డిష్‌వాషర్","RO purifier":"ఆర్‌వో ప్యూరిఫైయర్",
+ "Bike repair":"బైక్ మరమ్మతు","Scooter repair":"స్కూటర్ మరమ్మతు","Car repair":"కారు మరమ్మతు","Puncture repair":"పంచర్ మరమ్మతు","Vehicle battery":"వాహన బ్యాటరీ","Vehicle electrical repair":"వాహన ఎలక్ట్రికల్ మరమ్మతు","General servicing":"జనరల్ సర్వీసింగ్",
+ "Interior painting":"ఇంటి లోపలి పెయింటింగ్","Exterior painting":"బయటి పెయింటింగ్","Wall cracks":"గోడ పగుళ్లు","Waterproofing":"వాటర్‌ప్రూఫింగ్","Ceiling repair":"సీలింగ్ మరమ్మతు","Wall putty":"వాల్ పుట్టీ","Dampness treatment":"తేమ సమస్య పరిష్కారం",
+ "Gate welding":"గేట్ వెల్డింగ్","Grill welding":"గ్రిల్ వెల్డింగ్","Steel door repair":"స్టీల్ డోర్ మరమ్మతు","Railing repair":"రైలింగ్ మరమ్మతు","Metal furniture":"మెటల్ ఫర్నిచర్","Shutter repair":"షట్టర్ మరమ్మతు",
+ "Floor tiles":"ఫ్లోర్ టైల్స్","Bathroom tiles":"బాత్రూమ్ టైల్స్","Wall plastering":"గోడ ప్లాస్టరింగ్","Brickwork":"ఇటుక పని","Cement work":"సిమెంట్ పని","Roof leakage":"పైకప్పు లీకేజీ","Small house repairs":"చిన్న ఇంటి మరమ్మతులు",
+ "Door lock repair":"తలుపు తాళం మరమ్మతు","Lock replacement":"తాళం మార్చడం","Key duplication":"తాళంచెవి డూప్లికేట్","Main door lock":"ప్రధాన తలుపు తాళం","Digital lock installation":"డిజిటల్ తాళం అమరిక",
+ "CCTV camera installation":"సీసీటీవీ కెమెరా అమరిక","CCTV repair":"సీసీటీవీ మరమ్మతు","DVR and NVR repair":"డీవీఆర్ మరియు ఎన్వీఆర్ మరమ్మతు","Camera wiring":"కెమెరా వైరింగ్","Biometric system":"బయోమెట్రిక్ సిస్టమ్",
+ "Laptop screen":"ల్యాప్‌టాప్ స్క్రీన్","Keyboard repair":"కీబోర్డ్ మరమ్మతు","Computer repair":"కంప్యూటర్ మరమ్మతు","Software installation":"సాఫ్ట్‌వేర్ ఇన్‌స్టాలేషన్","Virus removal":"వైరస్ తొలగింపు","Data recovery":"డేటా రికవరీ",
+ "Mobile screen":"మొబైల్ స్క్రీన్","Battery replacement":"బ్యాటరీ మార్పు","Charging port":"చార్జింగ్ పోర్ట్","Speaker and mic":"స్పీకర్ మరియు మైక్","Software repair":"సాఫ్ట్‌వేర్ మరమ్మతు",
+ "Solar panel installation":"సోలార్ ప్యానెల్ అమరిక","Solar panel cleaning":"సోలార్ ప్యానెల్ శుభ్రపరచడం","Solar inverter repair":"సోలార్ ఇన్వర్టర్ మరమ్మతు","Solar wiring":"సోలార్ వైరింగ్",
+ "Battery servicing":"బ్యాటరీ సర్వీసింగ్","Backup problem":"బ్యాకప్ సమస్య","Generator servicing":"జనరేటర్ సర్వీసింగ్","Generator repair":"జనరేటర్ మరమ్మతు","Generator installation":"జనరేటర్ అమరిక","Generator electrical work":"జనరేటర్ ఎలక్ట్రికల్ పని",
+ "RO service":"ఆర్‌వో సర్వీస్","Filter replacement":"ఫిల్టర్ మార్పు","Membrane replacement":"మెంబ్రేన్ మార్పు","Water purifier repair":"వాటర్ ప్యూరిఫైయర్ మరమ్మతు","Lift maintenance":"లిఫ్ట్ నిర్వహణ","Lift repair":"లిఫ్ట్ మరమ్మతు","Lift electrical work":"లిఫ్ట్ ఎలక్ట్రికల్ పని",
+ "Termite control":"చెదపురుగుల నివారణ","Cockroach control":"బొద్దింకల నివారణ","Mosquito control":"దోమల నివారణ","Rat control":"ఎలుకల నివారణ","General pest control":"సాధారణ పురుగుల నివారణ","Other repair work":"ఇతర మరమ్మతు పనులు",
+ "Grocery assistance":"కిరాణా సహాయం","Hospital assistance":"ఆసుపత్రి సహాయం","Medicine pickup":"మందులు తీసుకురావడం","Companionship":"తోడుగా ఉండటం","Household assistance":"ఇంటి పనుల్లో సహాయం","Other parent help":"ఇతర తల్లిదండ్రుల సహాయం",
+ "Person pickup and drop":"వ్యక్తిని పికప్ చేసి డ్రాప్ చేయడం","School pickup and drop":"పాఠశాల పికప్ మరియు డ్రాప్","Parcel pickup and drop":"పార్సెల్ పికప్ మరియు డ్రాప్","Document delivery":"డాక్యుమెంట్ డెలివరీ","Other pickup and drop":"ఇతర పికప్ మరియు డ్రాప్",
+ "Emergency assistance":"అత్యవసర సహాయం","Local errands":"స్థానిక పనులు","Night-time assistance":"రాత్రి సమయంలో సహాయం","Urgent household help":"అత్యవసర గృహ సహాయం","Two wheeler assistance":"టూ వీలర్ సహాయం","Ambulance":"అంబులెన్స్","Auto":"ఆటో","Car":"కారు","JCB":"జేసీబీ","Other emergency help":"ఇతర అత్యవసర సహాయం",
+ "Bike delivery":"బైక్ డెలివరీ","Goods transport":"సరుకుల రవాణా","Moving assistance":"ఇల్లు మారడానికి సహాయం","Driver service":"డ్రైవర్ సేవ","Package delivery":"ప్యాకేజీ డెలివరీ","Truck":"ట్రక్","Mini truck":"మినీ ట్రక్","Lorry":"లారీ","Tractor":"ట్రాక్టర్","Tata Ace":"టాటా ఏస్","Other logistics":"ఇతర రవాణా సేవలు"
+ },
+ hi:{
+ "Repairs":"मरम्मत","For Parents":"माता-पिता के लिए","Pick and Drop":"पिकअप और ड्रॉप","Local Help and Emergency":"स्थानीय सहायता और आपातकाल","Travel and Logistics":"यात्रा और लॉजिस्टिक्स",
+ "Plumbing Repairs":"प्लंबिंग मरम्मत","Electrical Repairs":"इलेक्ट्रिकल मरम्मत","AC and Cooling Repairs":"एसी और कूलिंग मरम्मत","Carpenter Repairs":"बढ़ई का काम","Home Appliance Repairs":"घरेलू उपकरण मरम्मत","Vehicle Repairs":"वाहन मरम्मत","Painting and Wall Repairs":"पेंटिंग और दीवार मरम्मत","Welding and Metal Repairs":"वेल्डिंग और धातु का काम","Civil and Tile Repairs":"सिविल और टाइल मरम्मत","Locksmith Services":"ताला-चाबी सेवाएँ","CCTV and Security Repairs":"सीसीटीवी और सुरक्षा मरम्मत","Computer and Laptop Repairs":"कंप्यूटर और लैपटॉप मरम्मत","Mobile Phone Repairs":"मोबाइल फोन मरम्मत","Solar Panel Repairs":"सोलर पैनल मरम्मत","Inverter and Battery Repairs":"इन्वर्टर और बैटरी मरम्मत","Generator Repairs":"जनरेटर मरम्मत","RO and Water Purifier Repairs":"आरओ और वाटर प्यूरीफायर मरम्मत","Lift and Elevator Repairs":"लिफ्ट मरम्मत","Pest Control":"कीट नियंत्रण",
+ "Parent Assistance":"माता-पिता की सहायता","Pickup and Drop Services":"पिकअप और ड्रॉप सेवाएँ","Local Assistance":"स्थानीय सहायता","Travel and Transport":"यात्रा और परिवहन",
+ "Tap and pipe leakage":"नल और पाइप लीकेज","Bathroom plumbing":"बाथरूम प्लंबिंग","Toilet and flush repair":"टॉयलेट और फ्लश मरम्मत","Water motor repair":"वॉटर मोटर मरम्मत","Water tank work":"पानी की टंकी का काम","Drain cleaning":"नाली की सफाई","Borewell pump repair":"बोरवेल पंप मरम्मत","RO plumbing":"आरओ प्लंबिंग",
+ "Fan repair":"पंखे की मरम्मत","House wiring":"घर की वायरिंग","Switch and socket repair":"स्विच और सॉकेट मरम्मत","Lights and LED repair":"लाइट और एलईडी मरम्मत","Inverter repair":"इन्वर्टर मरम्मत","MCB and fuse repair":"एमसीबी और फ्यूज मरम्मत","Motor and pump repair":"मोटर और पंप मरम्मत","Doorbell repair":"डोरबेल मरम्मत",
+ "Split AC repair":"स्प्लिट एसी मरम्मत","Window AC repair":"विंडो एसी मरम्मत","AC installation":"एसी इंस्टॉलेशन","AC servicing":"एसी सर्विसिंग","AC gas refill":"एसी गैस भरना","Refrigerator cooling":"रेफ्रिजरेटर कूलिंग","Air cooler repair":"एयर कूलर मरम्मत",
+ "Door repair":"दरवाज़े की मरम्मत","Lock fitting":"ताला लगाना","Furniture repair":"फर्नीचर मरम्मत","Bed repair":"बिस्तर मरम्मत","Cupboard repair":"अलमारी मरम्मत","Window repair":"खिड़की मरम्मत","Kitchen cabinet work":"किचन कैबिनेट का काम","Table and chair repair":"मेज़ और कुर्सी मरम्मत",
+ "Washing machine":"वॉशिंग मशीन","Refrigerator":"रेफ्रिजरेटर","Microwave oven":"माइक्रोवेव ओवन","Television":"टेलीविज़न","Mixer grinder":"मिक्सर ग्राइंडर","Induction stove":"इंडक्शन चूल्हा","Dishwasher":"डिशवॉशर","RO purifier":"आरओ प्यूरीफायर",
+ "Bike repair":"बाइक मरम्मत","Scooter repair":"स्कूटर मरम्मत","Car repair":"कार मरम्मत","Puncture repair":"पंचर मरम्मत","Vehicle battery":"वाहन बैटरी","Vehicle electrical repair":"वाहन इलेक्ट्रिकल मरम्मत","General servicing":"सामान्य सर्विसिंग",
+ "Grocery assistance":"किराना सहायता","Hospital assistance":"अस्पताल सहायता","Medicine pickup":"दवा लाना","Companionship":"साथ देना","Household assistance":"घरेलू सहायता","Other parent help":"माता-पिता के लिए अन्य सहायता",
+ "Person pickup and drop":"व्यक्ति पिकअप और ड्रॉप","School pickup and drop":"स्कूल पिकअप और ड्रॉप","Parcel pickup and drop":"पार्सल पिकअप और ड्रॉप","Document delivery":"दस्तावेज़ डिलीवरी","Other pickup and drop":"अन्य पिकअप और ड्रॉप",
+ "Emergency assistance":"आपातकालीन सहायता","Local errands":"स्थानीय काम","Night-time assistance":"रात में सहायता","Urgent household help":"तत्काल घरेलू सहायता","Two wheeler assistance":"दोपहिया सहायता","Ambulance":"एम्बुलेंस","Auto":"ऑटो","Car":"कार","JCB":"जेसीबी","Other emergency help":"अन्य आपातकालीन सहायता",
+ "Bike delivery":"बाइक डिलीवरी","Goods transport":"सामान परिवहन","Moving assistance":"शिफ्टिंग सहायता","Driver service":"ड्राइवर सेवा","Package delivery":"पैकेज डिलीवरी","Truck":"ट्रक","Mini truck":"मिनी ट्रक","Lorry":"लॉरी","Tractor":"ट्रैक्टर","Tata Ace":"टाटा ऐस","Other logistics":"अन्य लॉजिस्टिक्स"
+ },
+ ta:{
+ "Repairs":"பழுதுபார்ப்பு","For Parents":"பெற்றோருக்காக","Pick and Drop":"அழைத்துச் செல்லுதல்","Local Help and Emergency":"உள்ளூர் உதவி மற்றும் அவசரம்","Travel and Logistics":"பயணம் மற்றும் சரக்கு போக்குவரத்து",
+ "Plumbing Repairs":"குழாய் பழுதுபார்ப்பு","Electrical Repairs":"மின்சார பழுதுபார்ப்பு","AC and Cooling Repairs":"ஏசி மற்றும் குளிரூட்டும் பழுதுபார்ப்பு","Carpenter Repairs":"தச்சு வேலை","Home Appliance Repairs":"வீட்டு உபகரணங்கள் பழுதுபார்ப்பு","Vehicle Repairs":"வாகன பழுதுபார்ப்பு","Painting and Wall Repairs":"வண்ணம் மற்றும் சுவர் பழுதுபார்ப்பு","Welding and Metal Repairs":"வெல்டிங் மற்றும் உலோக வேலை","Civil and Tile Repairs":"கட்டிடம் மற்றும் டைல்ஸ் வேலை","Locksmith Services":"பூட்டு சேவைகள்","CCTV and Security Repairs":"சிசிடிவி மற்றும் பாதுகாப்பு பழுதுபார்ப்பு","Computer and Laptop Repairs":"கணினி மற்றும் மடிக்கணினி பழுதுபார்ப்பு","Mobile Phone Repairs":"கைபேசி பழுதுபார்ப்பு","Solar Panel Repairs":"சோலார் பேனல் பழுதுபார்ப்பு","Inverter and Battery Repairs":"இன்வெர்டர் மற்றும் பேட்டரி பழுதுபார்ப்பு","Generator Repairs":"ஜெனரேட்டர் பழுதுபார்ப்பு","RO and Water Purifier Repairs":"ஆர்.ஓ. நீர் சுத்திகரிப்பு பழுதுபார்ப்பு","Lift and Elevator Repairs":"லிப்ட் பழுதுபார்ப்பு","Pest Control":"பூச்சி கட்டுப்பாடு",
+ "Parent Assistance":"பெற்றோருக்கு உதவி","Pickup and Drop Services":"அழைத்துச் செல்லும் சேவைகள்","Local Assistance":"உள்ளூர் உதவி","Travel and Transport":"பயணம் மற்றும் போக்குவரத்து",
+ "Tap and pipe leakage":"குழாய் கசிவு","Bathroom plumbing":"குளியலறை குழாய் வேலை","Toilet and flush repair":"கழிப்பறை மற்றும் ஃப்ளஷ் பழுதுபார்ப்பு","Water motor repair":"தண்ணீர் மோட்டார் பழுதுபார்ப்பு","Water tank work":"தண்ணீர் தொட்டி வேலை","Drain cleaning":"வடிகால் சுத்தம்","Borewell pump repair":"ஆழ்துளை கிணறு பம்ப் பழுதுபார்ப்பு","RO plumbing":"ஆர்.ஓ. குழாய் வேலை",
+ "Fan repair":"மின்விசிறி பழுதுபார்ப்பு","House wiring":"வீட்டு மின்கம்பி வேலை","Switch and socket repair":"சுவிட்ச் மற்றும் சாக்கெட் பழுதுபார்ப்பு","Lights and LED repair":"விளக்கு மற்றும் எல்இடி பழுதுபார்ப்பு","Inverter repair":"இன்வெர்டர் பழுதுபார்ப்பு","MCB and fuse repair":"எம்சிபி மற்றும் ஃபியூஸ் பழுதுபார்ப்பு","Motor and pump repair":"மோட்டார் மற்றும் பம்ப் பழுதுபார்ப்பு","Doorbell repair":"கதவு மணி பழுதுபார்ப்பு",
+ "Split AC repair":"ஸ்பிளிட் ஏசி பழுதுபார்ப்பு","Window AC repair":"ஜன்னல் ஏசி பழுதுபார்ப்பு","AC installation":"ஏசி பொருத்துதல்","AC servicing":"ஏசி சர்வீசிங்","AC gas refill":"ஏசி கேஸ் நிரப்புதல்","Refrigerator cooling":"குளிர்சாதனப் பெட்டி குளிரூட்டல்","Air cooler repair":"ஏர் கூலர் பழுதுபார்ப்பு",
+ "Door repair":"கதவு பழுதுபார்ப்பு","Lock fitting":"பூட்டு பொருத்துதல்","Furniture repair":"மரச்சாமான்கள் பழுதுபார்ப்பு","Bed repair":"கட்டில் பழுதுபார்ப்பு","Cupboard repair":"அலமாரி பழுதுபார்ப்பு","Window repair":"ஜன்னல் பழுதுபார்ப்பு","Kitchen cabinet work":"சமையலறை அலமாரி வேலை","Table and chair repair":"மேசை மற்றும் நாற்காலி பழுதுபார்ப்பு",
+ "Washing machine":"துணி துவைக்கும் இயந்திரம்","Refrigerator":"குளிர்சாதனப் பெட்டி","Microwave oven":"மைக்ரோவேவ் அடுப்பு","Television":"தொலைக்காட்சி","Mixer grinder":"மிக்ஸி","Induction stove":"இண்டக்ஷன் அடுப்பு","Dishwasher":"பாத்திரம் கழுவும் இயந்திரம்","RO purifier":"ஆர்.ஓ. சுத்திகரிப்பான்",
+ "Bike repair":"பைக் பழுதுபார்ப்பு","Scooter repair":"ஸ்கூட்டர் பழுதுபார்ப்பு","Car repair":"கார் பழுதுபார்ப்பு","Puncture repair":"பஞ்சர் பழுதுபார்ப்பு","Vehicle battery":"வாகன பேட்டரி","Vehicle electrical repair":"வாகன மின்சார பழுதுபார்ப்பு","General servicing":"பொது சர்வீசிங்",
+ "Grocery assistance":"மளிகைப் பொருள் உதவி","Hospital assistance":"மருத்துவமனை உதவி","Medicine pickup":"மருந்து வாங்கித் தருதல்","Companionship":"துணையாக இருத்தல்","Household assistance":"வீட்டு உதவி","Other parent help":"பெற்றோருக்கான பிற உதவிகள்",
+ "Person pickup and drop":"நபரை அழைத்துச் செல்லுதல்","School pickup and drop":"பள்ளி அழைத்துச் செல்லுதல்","Parcel pickup and drop":"பார்சல் எடுத்துச் செல்லுதல்","Document delivery":"ஆவண விநியோகம்","Other pickup and drop":"பிற அழைத்துச் செல்லும் சேவைகள்",
+ "Emergency assistance":"அவசர உதவி","Local errands":"உள்ளூர் வேலைகள்","Night-time assistance":"இரவு நேர உதவி","Urgent household help":"அவசர வீட்டு உதவி","Two wheeler assistance":"இருசக்கர வாகன உதவி","Ambulance":"ஆம்புலன்ஸ்","Auto":"ஆட்டோ","Car":"கார்","JCB":"ஜேசிபி","Other emergency help":"பிற அவசர உதவி",
+ "Bike delivery":"பைக் டெலிவரி","Goods transport":"சரக்கு போக்குவரத்து","Moving assistance":"வீடு மாற்ற உதவி","Driver service":"ஓட்டுநர் சேவை","Package delivery":"பொதி விநியோகம்","Truck":"டிரக்","Mini truck":"மினி டிரக்","Lorry":"லாரி","Tractor":"டிராக்டர்","Tata Ace":"டாடா ஏஸ்","Other logistics":"பிற போக்குவரத்து சேவைகள்"
+ },
+ kn:{
+ "Repairs":"ದುರಸ್ತಿ","For Parents":"ಪೋಷಕರಿಗಾಗಿ","Pick and Drop":"ಪಿಕ್ ಅಪ್ ಮತ್ತು ಡ್ರಾಪ್","Local Help and Emergency":"ಸ್ಥಳೀಯ ಸಹಾಯ ಮತ್ತು ತುರ್ತು ಸೇವೆ","Travel and Logistics":"ಪ್ರಯಾಣ ಮತ್ತು ಸರಕು ಸಾಗಣೆ",
+ "Plumbing Repairs":"ಪ್ಲಂಬಿಂಗ್ ದುರಸ್ತಿ","Electrical Repairs":"ವಿದ್ಯುತ್ ದುರಸ್ತಿ","AC and Cooling Repairs":"ಎಸಿ ಮತ್ತು ಕೂಲಿಂಗ್ ದುರಸ್ತಿ","Carpenter Repairs":"ಬಡಗಿ ಕೆಲಸ","Home Appliance Repairs":"ಮನೆಯ ಉಪಕರಣಗಳ ದುರಸ್ತಿ","Vehicle Repairs":"ವಾಹನ ದುರಸ್ತಿ","Painting and Wall Repairs":"ಬಣ್ಣ ಮತ್ತು ಗೋಡೆ ದುರಸ್ತಿ","Welding and Metal Repairs":"ವೆಲ್ಡಿಂಗ್ ಮತ್ತು ಲೋಹದ ಕೆಲಸ","Civil and Tile Repairs":"ಸಿವಿಲ್ ಮತ್ತು ಟೈಲ್ ಕೆಲಸ","Locksmith Services":"ಬೀಗದ ಸೇವೆಗಳು","CCTV and Security Repairs":"ಸಿಸಿಟಿವಿ ಮತ್ತು ಭದ್ರತಾ ದುರಸ್ತಿ","Computer and Laptop Repairs":"ಕಂಪ್ಯೂಟರ್ ಮತ್ತು ಲ್ಯಾಪ್‌ಟಾಪ್ ದುರಸ್ತಿ","Mobile Phone Repairs":"ಮೊಬೈಲ್ ಫೋನ್ ದುರಸ್ತಿ","Solar Panel Repairs":"ಸೌರ ಫಲಕ ದುರಸ್ತಿ","Inverter and Battery Repairs":"ಇನ್ವರ್ಟರ್ ಮತ್ತು ಬ್ಯಾಟರಿ ದುರಸ್ತಿ","Generator Repairs":"ಜನರೇಟರ್ ದುರಸ್ತಿ","RO and Water Purifier Repairs":"ಆರ್‌ಒ ನೀರು ಶುದ್ಧೀಕರಣ ದುರಸ್ತಿ","Lift and Elevator Repairs":"ಲಿಫ್ಟ್ ದುರಸ್ತಿ","Pest Control":"ಕೀಟ ನಿಯಂತ್ರಣ",
+ "Parent Assistance":"ಪೋಷಕರಿಗೆ ಸಹಾಯ","Pickup and Drop Services":"ಪಿಕ್ ಅಪ್ ಮತ್ತು ಡ್ರಾಪ್ ಸೇವೆಗಳು","Local Assistance":"ಸ್ಥಳೀಯ ಸಹಾಯ","Travel and Transport":"ಪ್ರಯಾಣ ಮತ್ತು ಸಾರಿಗೆ",
+ "Tap and pipe leakage":"ಟ್ಯಾಪ್ ಮತ್ತು ಪೈಪ್ ಸೋರಿಕೆ","Bathroom plumbing":"ಬಾತ್‌ರೂಮ್ ಪ್ಲಂಬಿಂಗ್","Toilet and flush repair":"ಶೌಚಾಲಯ ಮತ್ತು ಫ್ಲಷ್ ದುರಸ್ತಿ","Water motor repair":"ನೀರಿನ ಮೋಟಾರ್ ದುರಸ್ತಿ","Water tank work":"ನೀರಿನ ಟ್ಯಾಂಕ್ ಕೆಲಸ","Drain cleaning":"ಚರಂಡಿ ಸ್ವಚ್ಛತೆ","Borewell pump repair":"ಬೋರ್‌ವೆಲ್ ಪಂಪ್ ದುರಸ್ತಿ","RO plumbing":"ಆರ್‌ಒ ಪ್ಲಂಬಿಂಗ್",
+ "Fan repair":"ಫ್ಯಾನ್ ದುರಸ್ತಿ","House wiring":"ಮನೆಯ ವೈರಿಂಗ್","Switch and socket repair":"ಸ್ವಿಚ್ ಮತ್ತು ಸಾಕೆಟ್ ದುರಸ್ತಿ","Lights and LED repair":"ಲೈಟ್ ಮತ್ತು ಎಲ್‌ಇಡಿ ದುರಸ್ತಿ","Inverter repair":"ಇನ್ವರ್ಟರ್ ದುರಸ್ತಿ","MCB and fuse repair":"ಎಂಸಿಬಿ ಮತ್ತು ಫ್ಯೂಸ್ ದುರಸ್ತಿ","Motor and pump repair":"ಮೋಟಾರ್ ಮತ್ತು ಪಂಪ್ ದುರಸ್ತಿ","Doorbell repair":"ಡೋರ್‌ಬೆಲ್ ದುರಸ್ತಿ",
+ "Split AC repair":"ಸ್ಪ್ಲಿಟ್ ಎಸಿ ದುರಸ್ತಿ","Window AC repair":"ವಿಂಡೋ ಎಸಿ ದುರಸ್ತಿ","AC installation":"ಎಸಿ ಅಳವಡಿಕೆ","AC servicing":"ಎಸಿ ಸರ್ವಿಸಿಂಗ್","AC gas refill":"ಎಸಿ ಗ್ಯಾಸ್ ತುಂಬಿಸುವುದು","Refrigerator cooling":"ಫ್ರಿಜ್ ಕೂಲಿಂಗ್","Air cooler repair":"ಏರ್ ಕೂಲರ್ ದುರಸ್ತಿ",
+ "Door repair":"ಬಾಗಿಲು ದುರಸ್ತಿ","Lock fitting":"ಬೀಗ ಅಳವಡಿಕೆ","Furniture repair":"ಪೀಠೋಪಕರಣ ದುರಸ್ತಿ","Bed repair":"ಹಾಸಿಗೆ ದುರಸ್ತಿ","Cupboard repair":"ಕಪಾಟು ದುರಸ್ತಿ","Window repair":"ಕಿಟಕಿ ದುರಸ್ತಿ","Kitchen cabinet work":"ಅಡುಗೆಮನೆ ಕ್ಯಾಬಿನೆಟ್ ಕೆಲಸ","Table and chair repair":"ಮೇಜು ಮತ್ತು ಕುರ್ಚಿ ದುರಸ್ತಿ",
+ "Washing machine":"ವಾಷಿಂಗ್ ಮೆಷಿನ್","Refrigerator":"ರೆಫ್ರಿಜರೇಟರ್","Microwave oven":"ಮೈಕ್ರೋವೇವ್ ಓವನ್","Television":"ಟೆಲಿವಿಷನ್","Mixer grinder":"ಮಿಕ್ಸರ್ ಗ್ರೈಂಡರ್","Induction stove":"ಇಂಡಕ್ಷನ್ ಸ್ಟೌವ್","Dishwasher":"ಡಿಶ್‌ವಾಷರ್","RO purifier":"ಆರ್‌ಒ ಪ್ಯೂರಿಫೈಯರ್",
+ "Bike repair":"ಬೈಕ್ ದುರಸ್ತಿ","Scooter repair":"ಸ್ಕೂಟರ್ ದುರಸ್ತಿ","Car repair":"ಕಾರು ದುರಸ್ತಿ","Puncture repair":"ಪಂಕ್ಚರ್ ದುರಸ್ತಿ","Vehicle battery":"ವಾಹನ ಬ್ಯಾಟರಿ","Vehicle electrical repair":"ವಾಹನ ವಿದ್ಯುತ್ ದುರಸ್ತಿ","General servicing":"ಸಾಮಾನ್ಯ ಸರ್ವಿಸಿಂಗ್",
+ "Grocery assistance":"ದಿನಸಿ ಸಹಾಯ","Hospital assistance":"ಆಸ್ಪತ್ರೆ ಸಹಾಯ","Medicine pickup":"ಔಷಧಿ ತಂದುಕೊಡುವುದು","Companionship":"ಜೊತೆಯಾಗಿ ಇರುವುದು","Household assistance":"ಮನೆಯ ಕೆಲಸದ ಸಹಾಯ","Other parent help":"ಪೋಷಕರಿಗೆ ಇತರ ಸಹಾಯ",
+ "Person pickup and drop":"ವ್ಯಕ್ತಿಯನ್ನು ಕರೆದುಕೊಂಡು ಹೋಗುವುದು","School pickup and drop":"ಶಾಲೆಗೆ ಕರೆದುಕೊಂಡು ಹೋಗುವುದು","Parcel pickup and drop":"ಪಾರ್ಸೆಲ್ ಪಿಕ್ ಅಪ್ ಮತ್ತು ಡ್ರಾಪ್","Document delivery":"ದಾಖಲೆ ವಿತರಣೆ","Other pickup and drop":"ಇತರ ಪಿಕ್ ಅಪ್ ಮತ್ತು ಡ್ರಾಪ್",
+ "Emergency assistance":"ತುರ್ತು ಸಹಾಯ","Local errands":"ಸ್ಥಳೀಯ ಕೆಲಸಗಳು","Night-time assistance":"ರಾತ್ರಿ ಸಮಯದ ಸಹಾಯ","Urgent household help":"ತುರ್ತು ಮನೆ ಸಹಾಯ","Two wheeler assistance":"ದ್ವಿಚಕ್ರ ವಾಹನ ಸಹಾಯ","Ambulance":"ಆಂಬ್ಯುಲೆನ್ಸ್","Auto":"ಆಟೋ","Car":"ಕಾರು","JCB":"ಜೆಸಿಬಿ","Other emergency help":"ಇತರ ತುರ್ತು ಸಹಾಯ",
+ "Bike delivery":"ಬೈಕ್ ಡೆಲಿವರಿ","Goods transport":"ಸರಕು ಸಾಗಣೆ","Moving assistance":"ಮನೆ ಬದಲಾವಣೆ ಸಹಾಯ","Driver service":"ಚಾಲಕ ಸೇವೆ","Package delivery":"ಪ್ಯಾಕೇಜ್ ಡೆಲಿವರಿ","Truck":"ಟ್ರಕ್","Mini truck":"ಮಿನಿ ಟ್ರಕ್","Lorry":"ಲಾರಿ","Tractor":"ಟ್ರಾಕ್ಟರ್","Tata Ace":"ಟಾಟಾ ಏಸ್","Other logistics":"ಇತರ ಸಾರಿಗೆ ಸೇವೆಗಳು"
+ },
+ ml:{
+ "Repairs":"അറ്റകുറ്റപ്പണികൾ","For Parents":"മാതാപിതാക്കൾക്കായി","Pick and Drop":"പിക്ക് അപ്പ് ആൻഡ് ഡ്രോപ്പ്","Local Help and Emergency":"പ്രാദേശിക സഹായവും അടിയന്തര സേവനവും","Travel and Logistics":"യാത്രയും ചരക്ക് ഗതാഗതവും",
+ "Plumbing Repairs":"പ്ലംബിംഗ് അറ്റകുറ്റപ്പണി","Electrical Repairs":"ഇലക്ട്രിക്കൽ അറ്റകുറ്റപ്പണി","AC and Cooling Repairs":"എസി, കൂളിംഗ് അറ്റകുറ്റപ്പണി","Carpenter Repairs":"മരപ്പണി","Home Appliance Repairs":"ഗൃഹോപകരണ അറ്റകുറ്റപ്പണി","Vehicle Repairs":"വാഹന അറ്റകുറ്റപ്പണി","Painting and Wall Repairs":"പെയിന്റിംഗ്, ചുമർ അറ്റകുറ്റപ്പണി","Welding and Metal Repairs":"വെൽഡിംഗ്, ലോഹപ്പണി","Civil and Tile Repairs":"സിവിൽ, ടൈൽ പണി","Locksmith Services":"പൂട്ടിന്റെ സേവനങ്ങൾ","CCTV and Security Repairs":"സിസിടിവി, സുരക്ഷാ അറ്റകുറ്റപ്പണി","Computer and Laptop Repairs":"കമ്പ്യൂട്ടർ, ലാപ്‌ടോപ്പ് അറ്റകുറ്റപ്പണി","Mobile Phone Repairs":"മൊബൈൽ ഫോൺ അറ്റകുറ്റപ്പണി","Solar Panel Repairs":"സോളാർ പാനൽ അറ്റകുറ്റപ്പണി","Inverter and Battery Repairs":"ഇൻവെർട്ടർ, ബാറ്ററി അറ്റകുറ്റപ്പണി","Generator Repairs":"ജനറേറ്റർ അറ്റകുറ്റപ്പണി","RO and Water Purifier Repairs":"ആർഒ വാട്ടർ പ്യൂരിഫയർ അറ്റകുറ്റപ്പണി","Lift and Elevator Repairs":"ലിഫ്റ്റ് അറ്റകുറ്റപ്പണി","Pest Control":"കീടനിയന്ത്രണം",
+ "Parent Assistance":"മാതാപിതാക്കൾക്ക് സഹായം","Pickup and Drop Services":"പിക്ക് അപ്പ്, ഡ്രോപ്പ് സേവനങ്ങൾ","Local Assistance":"പ്രാദേശിക സഹായം","Travel and Transport":"യാത്രയും ഗതാഗതവും",
+ "Tap and pipe leakage":"ടാപ്പ്, പൈപ്പ് ചോർച്ച","Bathroom plumbing":"ബാത്ത്റൂം പ്ലംബിംഗ്","Toilet and flush repair":"ടോയ്ലറ്റ്, ഫ്ലഷ് അറ്റകുറ്റപ്പണി","Water motor repair":"വാട്ടർ മോട്ടോർ അറ്റകുറ്റപ്പണി","Water tank work":"വാട്ടർ ടാങ്ക് ജോലി","Drain cleaning":"ഡ്രെയിൻ വൃത്തിയാക്കൽ","Borewell pump repair":"ബോർവെൽ പമ്പ് അറ്റകുറ്റപ്പണി","RO plumbing":"ആർഒ പ്ലംബിംഗ്",
+ "Fan repair":"ഫാൻ അറ്റകുറ്റപ്പണി","House wiring":"വീട്ടിലെ വയറിംഗ്","Switch and socket repair":"സ്വിച്ച്, സോക്കറ്റ് അറ്റകുറ്റപ്പണി","Lights and LED repair":"ലൈറ്റ്, എൽഇഡി അറ്റകുറ്റപ്പണി","Inverter repair":"ഇൻവെർട്ടർ അറ്റകുറ്റപ്പണി","MCB and fuse repair":"എംസിബി, ഫ്യൂസ് അറ്റകുറ്റപ്പണി","Motor and pump repair":"മോട്ടോർ, പമ്പ് അറ്റകുറ്റപ്പണി","Doorbell repair":"ഡോർബെൽ അറ്റകുറ്റപ്പണി",
+ "Split AC repair":"സ്പ്ലിറ്റ് എസി അറ്റകുറ്റപ്പണി","Window AC repair":"വിൻഡോ എസി അറ്റകുറ്റപ്പണി","AC installation":"എസി സ്ഥാപിക്കൽ","AC servicing":"എസി സർവീസിംഗ്","AC gas refill":"എസി ഗ്യാസ് നിറയ്ക്കൽ","Refrigerator cooling":"ഫ്രിഡ്ജ് കൂളിംഗ്","Air cooler repair":"എയർ കൂളർ അറ്റകുറ്റപ്പണി",
+ "Door repair":"വാതിൽ അറ്റകുറ്റപ്പണി","Lock fitting":"പൂട്ട് ഘടിപ്പിക്കൽ","Furniture repair":"ഫർണിച്ചർ അറ്റകുറ്റപ്പണി","Bed repair":"കട്ടിൽ അറ്റകുറ്റപ്പണി","Cupboard repair":"അലമാര അറ്റകുറ്റപ്പണി","Window repair":"ജനൽ അറ്റകുറ്റപ്പണി","Kitchen cabinet work":"അടുക്കള കാബിനറ്റ് ജോലി","Table and chair repair":"മേശ, കസേര അറ്റകുറ്റപ്പണി",
+ "Washing machine":"വാഷിംഗ് മെഷീൻ","Refrigerator":"റഫ്രിജറേറ്റർ","Microwave oven":"മൈക്രോവേവ് ഓവൻ","Television":"ടെലിവിഷൻ","Mixer grinder":"മിക്സർ ഗ്രൈൻഡർ","Induction stove":"ഇൻഡക്ഷൻ സ്റ്റൗ","Dishwasher":"ഡിഷ് വാഷർ","RO purifier":"ആർഒ പ്യൂരിഫയർ",
+ "Bike repair":"ബൈക്ക് അറ്റകുറ്റപ്പണി","Scooter repair":"സ്കൂട്ടർ അറ്റകുറ്റപ്പണി","Car repair":"കാർ അറ്റകുറ്റപ്പണി","Puncture repair":"പഞ്ചർ അറ്റകുറ്റപ്പണി","Vehicle battery":"വാഹന ബാറ്ററി","Vehicle electrical repair":"വാഹന ഇലക്ട്രിക്കൽ അറ്റകുറ്റപ്പണി","General servicing":"ജനറൽ സർവീസിംഗ്",
+ "Grocery assistance":"പലചരക്ക് സഹായം","Hospital assistance":"ആശുപത്രി സഹായം","Medicine pickup":"മരുന്ന് കൊണ്ടുവരൽ","Companionship":"കൂട്ടിരിപ്പ്","Household assistance":"വീട്ടുജോലി സഹായം","Other parent help":"മാതാപിതാക്കൾക്ക് മറ്റ് സഹായം",
+ "Person pickup and drop":"ആളെ കൂട്ടിക്കൊണ്ടുപോകൽ","School pickup and drop":"സ്കൂൾ പിക്ക് അപ്പ്, ഡ്രോപ്പ്","Parcel pickup and drop":"പാഴ്സൽ പിക്ക് അപ്പ്, ഡ്രോപ്പ്","Document delivery":"രേഖകൾ എത്തിക്കൽ","Other pickup and drop":"മറ്റ് പിക്ക് അപ്പ്, ഡ്രോപ്പ്",
+ "Emergency assistance":"അടിയന്തര സഹായം","Local errands":"പ്രാദേശിക ആവശ്യങ്ങൾ","Night-time assistance":"രാത്രികാല സഹായം","Urgent household help":"അടിയന്തര വീട്ടുസഹായം","Two wheeler assistance":"ഇരുചക്ര വാഹന സഹായം","Ambulance":"ആംബുലൻസ്","Auto":"ഓട്ടോ","Car":"കാർ","JCB":"ജെസിബി","Other emergency help":"മറ്റ് അടിയന്തര സഹായം",
+ "Bike delivery":"ബൈക്ക് ഡെലിവറി","Goods transport":"ചരക്ക് ഗതാഗതം","Moving assistance":"വീട് മാറാനുള്ള സഹായം","Driver service":"ഡ്രൈവർ സേവനം","Package delivery":"പാക്കേജ് ഡെലിവറി","Truck":"ട്രക്ക്","Mini truck":"മിനി ട്രക്ക്","Lorry":"ലോറി","Tractor":"ട്രാക്ടർ","Tata Ace":"ടാറ്റ ഏസ്","Other logistics":"മറ്റ് ഗതാഗത സേവനങ്ങൾ"
+ }
+};
+function tr(s){return (T[currentLanguage]&&T[currentLanguage][s])||(catalogWords[currentLanguage]&&catalogWords[currentLanguage][s])||s}
+function translateStatic(){
+ document.documentElement.lang=currentLanguage;
+ document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;el.textContent=tr(k)});
+ document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(el=>{
+  if(!el.dataset.originalPlaceholder)el.dataset.originalPlaceholder=el.placeholder;
+  el.placeholder=tr(el.dataset.originalPlaceholder);
+ });
+ document.getElementById("languageSelect").value=currentLanguage;
+}
+document.getElementById("languageSelect").addEventListener("change",e=>{
+ currentLanguage=e.target.value;localStorage.setItem("dmLanguage",currentLanguage);translateStatic();
+ renderCategories();renderWorkerServices();
+ if(currentCategory)openCategory(currentCategory);
+});
+const norm=s=>String(s||"").trim().toLowerCase().replace(/\s+/g,"");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const plain=s=>String(s||"").replace(/^\p{Emoji_Presentation}\s*/u,"").trim();
+function pinList(value){return [...new Set(String(value||"").split(",").map(x=>x.trim()).filter(x=>/^\d{6}$/.test(x)))];}
+let catalog=defaultCatalog,categoryOrder=Object.keys(defaultCatalog),catalogReady=false,currentCategory="",currentService="",currentWorker=null,screenHistory=["home"],appSettings={},lastCatalogSignature="";
+function orderedCategoryNames(){
+ const names=categoryOrder.filter(name=>Object.prototype.hasOwnProperty.call(catalog,name));
+ Object.keys(catalog).forEach(name=>{if(!names.includes(name))names.push(name)});
+ return names;
+}
+function allServices(){return orderedCategoryNames().flatMap(cat=>Object.entries(catalog[cat]||{}).flatMap(([group,items])=>(Array.isArray(items)?items:[]).map(service=>({cat,group,service,plain:plain(service)}))));}
+function artwork(kind){
+ const themes={repairs:["#ffcc70","#ff875e","#315b9a"],parents:["#ffb7c8","#ffdb7d","#7b63b5"],pickup:["#91d8ff","#ffc66d","#2873bd"],emergency:["#ff9b8e","#ffe18a","#d84e55"],travel:["#a4e7c4","#a6d5ff","#328b73"]},c=themes[kind]||themes.repairs;
+ return `<svg viewBox="0 0 100 100" role="img" aria-label="${kind} illustration"><circle cx="50" cy="50" r="45" fill="${c[0]}"/><circle cx="73" cy="27" r="10" fill="${c[1]}"/><path d="M18 72 Q50 47 82 72 L82 84 L18 84Z" fill="${c[2]}" opacity=".18"/>${kind==="repairs"?`<path d="M29 27a17 17 0 0 0 20 22L70 70l9-9-21-21a17 17 0 0 0-22-20l10 10-9 9Z" fill="${c[2]}" stroke="#fff" stroke-width="3"/>`:kind==="parents"?`<circle cx="39" cy="39" r="13" fill="#f0b17f"/><circle cx="65" cy="43" r="11" fill="#d99070"/><path d="M20 79q2-26 20-26t21 26M49 79q2-22 17-22t17 22" fill="${c[2]}" stroke="#fff" stroke-width="3"/>`:kind==="pickup"?`<path d="M18 53h42l10 13H18Z" fill="#fff" stroke="${c[2]}" stroke-width="3"/><path d="M60 53h12l10 13H60Z" fill="${c[1]}" stroke="${c[2]}" stroke-width="3"/><circle cx="32" cy="70" r="8" fill="${c[2]}"/><circle cx="68" cy="70" r="8" fill="${c[2]}"/>`:kind==="emergency"?`<path d="M50 17 80 29v22q-3 21-30 34Q23 72 20 51V29Z" fill="#fff" stroke="${c[2]}" stroke-width="4"/><path d="M44 33h12v12h12v12H56v12H44V57H32V45h12Z" fill="${c[2]}"/>`:`<path d="M18 60h64l-8 14H26Z" fill="${c[2]}"/><path d="M31 60V39h30l12 21" fill="#fff" stroke="${c[2]}" stroke-width="4"/><circle cx="34" cy="75" r="7" fill="${c[2]}"/><circle cx="69" cy="75" r="7" fill="${c[2]}"/>`}</svg>`;
+}
+function categoryKind(cat){const s=norm(cat);if(s.includes("parent"))return "parents";if(s.includes("pick"))return "pickup";if(s.includes("emergency")||s.includes("local"))return "emergency";if(s.includes("travel")||s.includes("logistic"))return "travel";return "repairs";}
+function renderCategories(){
+ const el=document.getElementById("categories");el.innerHTML="";
+ orderedCategoryNames().forEach(cat=>{const b=document.createElement("button");b.className="category";b.innerHTML=artwork(categoryKind(cat))+`<span class="words">${esc(cat)}</span>`;b.onclick=()=>openCategory(cat);el.appendChild(b)});
+}
+function openCategory(cat){
+ currentCategory=cat;const el=document.getElementById("serviceButtons");el.innerHTML="";
+ document.getElementById("categoryHeading").textContent=cat;
+ Object.entries(catalog[cat]||{}).forEach(([group,items])=>{
+  const heading=document.createElement("h3");heading.style.gridColumn="1/-1";heading.textContent=group;el.appendChild(heading);
+  items.forEach(service=>{const b=document.createElement("button");b.className="service-button";b.innerHTML=artwork(categoryKind(cat))+`<span class="words">${esc(service)}</span>`;b.onclick=()=>openLocation(service);el.appendChild(b)});
+ });showScreen("services");
+}
+function openLocation(service){currentService=service;document.getElementById("chosenService").textContent=service;document.getElementById("customerArea").value="";document.getElementById("results").innerHTML="";loadRecentAreas();showScreen("location");}
+function showSearchMatches(){
+ const q=norm(document.getElementById("topSearch").value),box=document.getElementById("searchMatches");box.innerHTML="";if(!q)return;
+ const matches=allServices().filter(x=>norm(x.plain).includes(q)||norm(x.cat).includes(q)||norm(x.group).includes(q)||false).slice(0,10);
+ matches.forEach(m=>{const b=document.createElement("button");b.textContent=m.service+" — "+m.cat;b.onclick=()=>{document.getElementById("topSearch").value=m.plain;box.innerHTML="";openLocation(m.service)};box.appendChild(b)});
+ if(!matches.length)box.innerHTML=`<p class="small">${esc(tr("No matching service found."))}</p>`;
+}
+document.getElementById("topSearch").addEventListener("input",showSearchMatches);
+function renderWorkerServices(selected=[],targetId="workerServices"){
+ const el=document.getElementById(targetId);el.innerHTML="";
+ orderedCategoryNames().forEach(cat=>{const groups=catalog[cat]||{};const box=document.createElement("div");box.className="card";const title=document.createElement("h3");title.textContent=cat;box.appendChild(title);
+  Object.entries(groups).forEach(([group,items])=>{const h=document.createElement("p");h.className="small";h.textContent=group;box.appendChild(h);const grid=document.createElement("div");grid.className="service-list";
+   items.forEach(service=>{const label=document.createElement("label");label.className="service-option";const input=document.createElement("input");input.type="checkbox";input.value=service;input.checked=selected.includes(service);const span=document.createElement("span");span.textContent=service;label.append(input,span);grid.appendChild(label)});box.appendChild(grid)});el.appendChild(box)});
+}
+function loadRecentAreas(){
+ const el=document.getElementById("recentAreas");let arr=[];try{const saved=JSON.parse(localStorage.getItem("dmRecentPins")||"[]");if(Array.isArray(saved))arr=saved.map(String).slice(0,3)}catch(e){}
+ el.innerHTML="";if(!arr.length)return;const label=document.createElement("p");label.className="small";label.textContent=tr("Recently searched locations (tap to use):");el.appendChild(label);
+ arr.forEach(v=>{const b=document.createElement("button");b.type="button";b.className="pin-suggestion";b.textContent=v;b.onclick=()=>document.getElementById("customerArea").value=v;el.appendChild(b)});
+}
+function saveRecent(v){let arr=[];try{arr=JSON.parse(localStorage.getItem("dmRecentPins")||"[]")}catch(e){}arr=[v,...arr.filter(x=>x!==v)].slice(0,3);localStorage.setItem("dmRecentPins",JSON.stringify(arr));loadRecentAreas();}
+function locationMatches(worker,search){
+ const s=norm(search),areas=(worker.serviceAreas||[]).map(norm),mandals=(worker.mandals||[]).map(norm);
+ return areas.includes(s)||mandals.includes(s)||norm(worker.location)===s||norm(worker.mandal)===s;
+}
+window.findWorkers=async function(){
+ const search=document.getElementById("customerArea").value.trim(),results=document.getElementById("results");
+ if(!search){alert(tr("Enter a PIN code or mandal name."));return;}
+ if(/^\d+$/.test(search)&&!/^\d{6}$/.test(search)){alert(tr("Please enter a valid 6-digit PIN code."));return;}
+ if(/^\d{6}$/.test(search))saveRecent(search);
+ results.innerHTML=`<p>${esc(tr("Searching for workers..."))}</p>`;
+ try{
+  const snap=await getDocs(query(collection(db,"workers"),where("available","==",true)));let workers=[];
+  snap.forEach(d=>{const w=d.data();if(locationMatches(w,search)&&(w.services||[]).includes(currentService))workers.push({...w,id:d.id})});
+  workers.sort(()=>Math.random()-.5);
+  if(!workers.length){results.innerHTML=`<div class="card">${esc(tr("No available workers found for this service and location."))}</div>`;return;}
+  results.innerHTML=`<h3>${esc(tr("Available Workers"))}</h3>`;
+  workers.forEach(w=>{const card=document.createElement("div");card.className="card";const photo=w.photoDataUrl?`<img class="worker-photo" src="${w.photoDataUrl}" alt="${esc(w.name||"Worker")} photo">`:`<div class="worker-photo" style="display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:bold;color:#426080">${esc((w.name||"W").trim().charAt(0).toUpperCase())}</div>`;card.innerHTML=`<div class="worker-card-head">${photo}<div><h3>${esc(w.name)}</h3><p class="small">${esc(w.gender||"")}</p></div></div><p class="small">${esc(w.about||tr("Service provider"))}</p><p class="small">${esc(tr("Working locations"))}: ${esc([...(w.serviceAreas||[]),...(w.mandals||[])].join(", "))}</p><a class="call" href="tel:${encodeURIComponent(w.phone||"")}">${esc(tr("Call Worker"))}</a>`;results.appendChild(card)});
+ }catch(e){console.error(e);results.innerHTML=`<div class="notice">${esc(tr("Could not search workers. Please check your internet connection and Firestore permissions."))}</div>`}
+};
+async function findWorkerByPhone(phone){
+ const clean=phone.replace(/\D/g,"");
+ const snap=await getDocs(query(collection(db,"workers"),where("phone","==",phone)));
+ if(!snap.empty)return {...snap.docs[0].data(),uid:snap.docs[0].id};
+ const all=await getDocs(collection(db,"workers"));
+ const match=all.docs.find(d=>String(d.data().phone||"").replace(/\D/g,"").slice(-10)===clean.slice(-10));
+ return match?{...match.data(),uid:match.id}:null;
+}
+window.registerWorker=async function(){
+ const name=document.getElementById("regName").value.trim(),gender=document.getElementById("regGender").value,phone=document.getElementById("regPhone").value.trim();
+ const areas=pinList(document.getElementById("regAreas").value),mandals=document.getElementById("regMandals").value.split(",").map(x=>x.trim()).filter(Boolean),about=document.getElementById("regAbout").value.trim(),services=[...document.querySelectorAll("#workerServices input:checked")].map(x=>x.value);
+ if(!name||!gender||phone.replace(/\D/g,"").length<10||(!areas.length&&!mandals.length)||!services.length){alert("Enter your name, select gender, and complete the mobile, location and service fields.");return;}
+ try{if(!auth.currentUser)await signInAnonymously(auth);const existing=await findWorkerByPhone(phone);if(existing){document.getElementById("loginPhone").value=phone;alert("This mobile number is already registered. Please use Login.");return;}
+  const photoDataUrl="",uid=auth.currentUser.uid;
+  const serviceCategories=[...new Set(allServices().filter(x=>services.includes(x.service)).map(x=>x.cat))];
+  const profile={uid,name,gender,photoDataUrl,phone,location:areas[0]||mandals[0],locationKey:areas[0]||norm(mandals[0]),serviceAreas:areas,locationKeys:areas,mandals,services,serviceCategories,about,available:true,createdAt:serverTimestamp()};
+  await setDoc(doc(db,"workers",uid),profile);localStorage.setItem("dmWorkerPhone",phone);localStorage.setItem("dmWorkerUid",uid);currentWorker={...profile,uid};showDashboard();alert(tr("Registration successful!"));
+ }catch(e){console.error(e);alert(tr("Registration failed: ")+(e.message||e.code||e));}
+};
+window.workerLogin=async function(){const phone=document.getElementById("loginPhone").value.trim()||localStorage.getItem("dmWorkerPhone")||"";if(phone.replace(/\D/g,"").length<10){alert("Enter a valid registered mobile number.");return;}
+ try{localStorage.setItem("dmWorkerPhone",phone);if(!auth.currentUser)await signInAnonymously(auth);const worker=await findWorkerByPhone(phone);if(!worker)throw new Error("No worker account found for this mobile number. Please register first.");currentWorker=worker;localStorage.setItem("dmWorkerUid",worker.uid);showDashboard();document.getElementById("loginPhone").value=phone;
+ }catch(e){console.error(e);alert(e.message||"Login failed. Check your internet connection and Firestore permissions.");}};
+onAuthStateChanged(auth,async user=>{
+ if(!user){currentWorker=null;showWorkerLogin();return;}
+ const savedPhone=localStorage.getItem("dmWorkerPhone");if(!savedPhone){showWorkerLogin();return;}
+ try{const worker=await findWorkerByPhone(savedPhone);if(worker){currentWorker=worker;localStorage.setItem("dmWorkerUid",worker.uid);showDashboard()}else{currentWorker=null;showWorkerLogin()}}
+ catch(e){console.error(e);showWorkerLogin()}
+});
+function showWorkerLogin(){document.getElementById("workerLoginBox").classList.remove("hidden");document.getElementById("registerBox").classList.remove("hidden");document.getElementById("workerDashboard").classList.add("hidden");const savedPhone=localStorage.getItem("dmWorkerPhone");if(savedPhone)document.getElementById("loginPhone").value=savedPhone;}
+function showDashboard(){
+ document.getElementById("workerLoginBox").classList.add("hidden");document.getElementById("registerBox").classList.add("hidden");document.getElementById("workerDashboard").classList.remove("hidden");
+ document.getElementById("workerWelcome").textContent=tr("Welcome")+", "+currentWorker.name;
+ const btn=document.getElementById("availabilityButton");btn.textContent=currentWorker.available?tr("AVAILABLE: ON"):tr("UNAVAILABLE: OFF");btn.className=currentWorker.available?"available":"unavailable";
+ document.getElementById("workerCurrentDetails").innerHTML=`<div class="profile-row">${currentWorker.photoDataUrl?`<img class="worker-photo" src="${currentWorker.photoDataUrl}" alt="Profile photo">`:`<div class="worker-photo" style="display:flex;align-items:center;justify-content:center">${esc((currentWorker.name||"W").charAt(0).toUpperCase())}</div>`}<div><b>${esc(currentWorker.name)}</b><p class="small">${esc(currentWorker.gender||"Gender not set")}</p></div></div><p><b>${esc(tr("Mobile"))}:</b> ${esc(currentWorker.phone)}</p><p><b>${esc(tr("Services"))}:</b> ${esc((currentWorker.services||[]).join(", "))}</p><p><b>${esc(tr("Working PIN codes"))}:</b> ${esc((currentWorker.serviceAreas||[]).join(", "))}</p>`;
+ const editor=document.getElementById("profileEditor");if(editor)editor.classList.add("hidden");
+}
+window.toggleProfileEditor=function(show){
+ const panel=document.getElementById("profileEditor");if(!panel||!currentWorker)return;
+ const open=show===undefined?panel.classList.contains("hidden"):show;
+ if(open){document.getElementById("editName").value=currentWorker.name||"";document.getElementById("editGender").value=currentWorker.gender||"";document.getElementById("editAreas").value=(currentWorker.serviceAreas||[]).join(", ");document.getElementById("editMandals").value=(currentWorker.mandals||[]).join(", ");document.getElementById("editAbout").value=currentWorker.about||"";renderWorkerServices(currentWorker.services||[],"editWorkerServices");panel.classList.remove("hidden");}
+ else panel.classList.add("hidden");
+};
+window.saveCompleteWorkerProfile=async function(){
+ if(!currentWorker)return;
+ const name=document.getElementById("editName").value.trim(),gender=document.getElementById("editGender").value,areas=pinList(document.getElementById("editAreas").value),mandals=document.getElementById("editMandals").value.split(",").map(x=>x.trim()).filter(Boolean),about=document.getElementById("editAbout").value.trim(),services=[...document.querySelectorAll("#editWorkerServices input:checked")].map(x=>x.value);
+ if(!name||!gender||(!areas.length&&!mandals.length)||!services.length){alert("Please enter your name, select gender, add at least one valid PIN code or mandal, and select at least one service.");return;}
+ try{const serviceCategories=[...new Set(allServices().filter(x=>services.includes(x.service)).map(x=>x.cat))],changes={name,gender,location:areas[0]||mandals[0],locationKey:areas[0]||norm(mandals[0]),serviceAreas:areas,locationKeys:areas,mandals,services,serviceCategories,about};await updateDoc(doc(db,"workers",currentWorker.uid),changes);Object.assign(currentWorker,changes);showDashboard();alert("Your complete profile has been updated.");}
+ catch(e){console.error(e);alert("Could not update profile: "+(e.message||e));}
+};
+window.toggleAvailability=async function(){if(!currentWorker)return;try{const next=!currentWorker.available;await updateDoc(doc(db,"workers",currentWorker.uid),{available:next});currentWorker.available=next;showDashboard()}catch(e){alert(tr("Could not update availability. Check Firestore rules."))}};
+window.editWorker=async function(){
+ if(!currentWorker)return;const name=prompt(tr("Enter your name:"),currentWorker.name);if(name===null)return;
+ const areaText=prompt(tr("Enter working 6-digit PIN codes separated by commas:"),(currentWorker.serviceAreas||[]).join(", "));if(areaText===null)return;
+ const areas=pinList(areaText);if(!name.trim()||!areas.length){alert(tr("Enter a name and at least one valid 6-digit PIN code."));return;}
+ try{await updateDoc(doc(db,"workers",currentWorker.uid),{name:name.trim(),location:areas[0],locationKey:areas[0],serviceAreas:areas,locationKeys:areas});currentWorker.name=name.trim();currentWorker.location=areas[0];currentWorker.serviceAreas=areas;showDashboard();alert(tr("Profile updated."))}catch(e){alert(tr("Could not update profile: ")+e.message)}
+};
+window.deleteWorker=async function(){if(!currentWorker||!confirm(tr("Permanently delete your worker profile?")))return;try{await deleteDoc(doc(db,"workers",currentWorker.uid));await deleteUser(auth.currentUser);currentWorker=null;showWorkerLogin();alert(tr("Worker profile deleted."))}catch(e){alert(tr("Please log in again and retry deleting your account."))}};
+window.workerLogout=async function(){localStorage.removeItem("dmWorkerPhone");localStorage.removeItem("dmWorkerUid");await signOut(auth);currentWorker=null;showWorkerLogin()};
+async function loadSettings(){
+ try{const snap=await getDoc(doc(db,"settings","app"));if(!snap.exists()){renderSupport();return;}appSettings=snap.data();document.getElementById("receiverName").textContent=appSettings.receiverName||"DailyMate";document.getElementById("upiId").textContent=appSettings.upiId||"Not configured";
+  if(appSettings.qrUrl){const img=document.createElement("img");img.src=appSettings.qrUrl;img.alt="UPI QR Code";img.style.cssText="max-width:220px;width:100%;display:block;margin:15px auto";document.getElementById("qrContainer").innerHTML="";document.getElementById("qrContainer").appendChild(img)}renderSupport();
+ }catch(e){console.log("Settings not loaded",e);renderSupport()}
+}
+function renderSupport(){
+ const status=document.getElementById("supportStatus"),call=document.getElementById("callSupport"),message=document.getElementById("messageSupport"),digits=String(appSettings.supportPhone||"").replace(/\D/g,"");
+ if(!digits){status.textContent=tr("Support number is not configured yet. Please check again later.");call.classList.add("hidden");message.classList.add("hidden");return;}
+ let international=digits;if(digits.length===10)international="91"+digits;else if(digits.startsWith("0")&&digits.length===11)international="91"+digits.slice(1);
+ status.textContent=tr("You can contact the DailyMate support team using either option below.");call.href="tel:+"+international;message.href="https://wa.me/"+international+"?text="+encodeURIComponent("Hello DailyMate Support, I need help.");call.classList.remove("hidden");message.classList.remove("hidden");
+}
+window.payUPI=async function(){try{const snap=await getDoc(doc(db,"settings","app")),s=snap.exists()?snap.data():{};if(!s.upiId){alert(tr("UPI payment details are not available yet."));return;}location.href="upi://pay?pa="+encodeURIComponent(s.upiId)+"&pn="+encodeURIComponent(s.receiverName||"DailyMate")+"&cu=INR"}catch(e){alert(tr("Could not load UPI details."))}};
+function applyCatalogData(data){
+ const raw=data&&data.categories;
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new Error("The Admin catalogue has an invalid format.");
+ const next={};
+ Object.keys(raw).forEach(name=>{
+  const value=raw[name];
+  if(Array.isArray(value))next[name]={"General Services":value.map(x=>String(x).trim()).filter(Boolean)};
+  else if(value&&typeof value==="object"){
+   const groups={};Object.entries(value).forEach(([group,items])=>{if(Array.isArray(items))groups[group]=items.map(x=>String(x).trim()).filter(Boolean)});
+   next[name]=groups;
+  }else next[name]={"General Services":[]};
+ });
+ const nextOrder=Array.isArray(data.categoryOrder)?data.categoryOrder.filter(name=>Object.prototype.hasOwnProperty.call(next,name)):[];
+ const signature=JSON.stringify({categories:next,categoryOrder:nextOrder});
+ if(signature===lastCatalogSignature)return;
+ lastCatalogSignature=signature;
+ catalog=next;
+ // Keep the latest Admin catalogue on this phone for instant next launch.
+ try{localStorage.setItem("dmCatalogCache",JSON.stringify({categories:next,categoryOrder:data.categoryOrder||[]}));}catch(e){}
+ const saved=nextOrder;
+ categoryOrder=saved;
+ Object.keys(catalog).forEach(name=>{if(!categoryOrder.includes(name))categoryOrder.push(name)});
+ catalogReady=true;
+ renderCategories();renderWorkerServices();
+ if(currentCategory&&catalog[currentCategory])openCategory(currentCategory);
+ if(document.getElementById("topSearch").value.trim())showSearchMatches();
+}
+function startCatalogListener(){
+ onSnapshot(doc(db,"settings","catalog"),snap=>{
+  if(snap.exists()){
+   try{applyCatalogData(snap.data()||{})}catch(e){console.error(e);document.getElementById("categories").innerHTML='<p class="notice">Admin catalogue could not be read. Please contact support.</p>';}
+  }else{
+   // Keep the built-in catalogue only until Admin creates the shared catalogue document.
+   catalog=defaultCatalog;categoryOrder=Object.keys(defaultCatalog);catalogReady=true;renderCategories();renderWorkerServices();
+  }
+ },error=>{
+  console.error("Catalogue listener failed",error);
+  document.getElementById("categories").innerHTML='<p class="notice">Could not load the shared service list. Check your internet connection and Firebase permissions.</p>';
+ });
+}
+function showScreen(id){
+ document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");
+ document.querySelectorAll("footer button").forEach(x=>x.classList.remove("active"));const map={home:"homeButton",payment:"paymentButton",worker:"workerButton"};if(map[id])document.getElementById(map[id]).classList.add("active");
+ if(screenHistory[screenHistory.length-1]!==id)screenHistory.push(id);history.pushState({screen:id},"","#"+id);if(id==="support")loadSettings();
+}
+window.showScreen=showScreen;
+window.goBack=function(){if(screenHistory.length>1)screenHistory.pop();const id=screenHistory[screenHistory.length-1]||"home";document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");document.querySelectorAll("footer button").forEach(x=>x.classList.remove("active"));const map={home:"homeButton",payment:"paymentButton",worker:"workerButton"};if(map[id])document.getElementById(map[id]).classList.add("active")};
+history.replaceState({screen:"home"},"","#home");
+window.addEventListener("popstate",()=>{if(screenHistory.length>1)screenHistory.pop();const id=screenHistory[screenHistory.length-1]||"home";document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active")});
+translateStatic();
+// Render the built-in home catalogue immediately; do not wait for Firestore.
+renderCategories();
+renderWorkerServices();
+// Restore the last successful Admin catalogue from this device while Firebase connects.
+try{
+ const cached=localStorage.getItem("dmCatalogCache");
+ if(cached){const parsed=JSON.parse(cached);if(parsed&&parsed.categories)applyCatalogData(parsed);}
+}catch(e){console.log("Using built-in catalogue");}
+startCatalogListener();
+loadSettings().catch(e=>console.log("Settings loading:",e));
+</script>
+</body>
+</html>
